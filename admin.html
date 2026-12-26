@@ -1,0 +1,29 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>অ্যাডমিন</title>
+<style>:root{color-scheme:light dark}body{max-width:560px;margin:auto;padding:14px;font:17px/1.5 sans-serif}input,button{font:inherit;padding:9px;margin:4px 0}input{width:100%;box-sizing:border-box}li{margin:6px 0;overflow-wrap:anywhere}</style></head><body>
+<h2>আড্ডাঘর অ্যাডমিন</h2>
+<div id="login"><input id="pass" type="password" placeholder="পাসওয়ার্ড"><button id="in">ঢুকুন</button><p id="err"></p></div>
+<div id="dash" hidden>
+<p id="stats"></p><button id="refresh">রিফ্রেশ</button>
+<h3>সবার জন্য নোটিশ</h3><input id="notice"><button id="send">পাঠান</button>
+<h3>রিপোর্ট ও ব্লক</h3><ul id="list"></ul>
+<h3>নিষিদ্ধ শব্দ</h3><input id="word"><button id="add">যোগ করুন</button><ul id="words"></ul>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/admin-ws');
+const tx=(type,value)=>ws.send(JSON.stringify({type,value}));
+function row(box,text,label,fn){const li=document.createElement('li'),b=document.createElement('button');li.textContent=text+' ';b.textContent=label;b.onclick=fn;li.append(b);$(box).append(li)}
+ws.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.type==='denied')return $('err').textContent='ঢোকা যায়নি';
+  $('login').hidden=true;$('dash').hidden=false;
+  $('stats').textContent='অনলাইন: '+m.online+', চলমান চ্যাট: '+m.chats;
+  $('list').textContent='';$('words').textContent='';
+  m.list.forEach(u=>row('list',u.ip+' (রিপোর্ট '+u.n+')',u.blocked?'আনব্লক':'ব্লক',()=>tx(u.blocked?'unblock':'block',u.ip)));
+  m.words.forEach(w=>row('words',w,'বাদ দিন',()=>tx('delword',w)));
+};
+ws.onclose=()=>{$('err').textContent='সংযোগ নেই, পেজ রিলোড করুন';$('login').hidden=false;$('dash').hidden=true};
+$('in').onclick=()=>ws.send(JSON.stringify({pass:$('pass').value}));
+$('refresh').onclick=()=>tx('stats');
+$('send').onclick=()=>{tx('notice',$('notice').value);$('notice').value=''};
+$('add').onclick=()=>{tx('addword',$('word').value);$('word').value=''};
+</script></body></html>

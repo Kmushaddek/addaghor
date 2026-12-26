@@ -1,0 +1,57 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>আড্ডাঘর</title>
+<style>
+:root{--bg:#f3f1fa;--card:#fff;--ink:#1f1b3a;--acc:#5a3fd1;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141126;--card:#221d3d;--ink:#eeebff;--acc:#8d76f5;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:560px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.5 sans-serif;padding:12px;gap:8px}
+header{display:flex;justify-content:space-between}
+button,input,select{font:inherit;padding:11px;border-radius:12px;border:1px solid var(--acc);background:var(--card);color:var(--ink)}
+.main{background:var(--acc);color:#fff}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#log div{background:var(--card);padding:8px 12px;border-radius:14px;max-width:80%;align-self:flex-start;overflow-wrap:anywhere}
+#log .mine{align-self:flex-end;background:var(--acc);color:#fff}
+#log .note{align-self:center;background:none;opacity:.7;font-size:.85em;text-align:center}
+.row{display:flex;gap:8px}.row input{flex:1;min-width:0}
+#start{margin:auto 0;display:flex;flex-direction:column;gap:12px}
+</style></head><body>
+<header><b>আড্ডাঘর</b><span id="online"></span></header>
+<div id="start">
+<h2>নাম ছাড়াই অচেনা কারও সাথে গল্প করুন</h2>
+<select id="topic"><option value="">যেকোনো বিষয়</option><option>পড়াশোনা</option><option>খেলা</option><option>সিনেমা ও গান</option><option>মন খুলে কথা</option></select>
+<label><input type="checkbox" id="age"> আমার বয়স ১৮ বা তার বেশি, আমি ভদ্রভাবে কথা বলব</label>
+<button class="main" id="go">চ্যাট শুরু করুন</button>
+</div>
+<div id="log" hidden></div>
+<div id="bar" class="row" hidden><button id="next">পরের জন</button><button id="ice">প্রশ্ন দিন</button><button id="report">রিপোর্ট</button><button id="stop">বন্ধ</button></div>
+<form id="form" class="row" hidden><input id="text" maxlength="500" placeholder="লিখুন..." autocomplete="off"><button class="main">পাঠান</button></form>
+<script>
+const $=i=>document.getElementById(i);
+let ws,timer;
+const ices=['আজকের দিনটা কেমন গেল?','প্রিয় খাবার কী?','কোথাও ঘুরতে গেলে কোথায় যেতেন?','সবশেষ কোন সিনেমা ভালো লেগেছে?'];
+const tx=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
+function add(t,c){const d=document.createElement('div');d.textContent=t;d.className=c||'';$('log').append(d);$('log').scrollTop=1e9}
+const find=type=>{$('log').textContent='';tx({type:type||'find',topic:$('topic').value})};
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.type==='online')$('online').textContent=m.n.toLocaleString('bn-BD')+' জন অনলাইনে';
+    if(m.type==='waiting')add('কাউকে খোঁজা হচ্ছে...','note');
+    if(m.type==='matched'){$('log').textContent='';add('সংযোগ হয়েছে! সালাম দিন।'+(m.same?' দুজনেরই পছন্দ: '+m.same:''),'note')}
+    if(m.type==='msg')add(m.text,m.mine?'mine':'');
+    if(m.type==='msg'&&m.mine)$('text').value='';
+    if(m.type==='note')add(m.text,'note');
+    if(m.type==='left')add('অপর জন চলে গেছেন। "পরের জন" চাপুন।','note');
+    if(m.type==='typing'){$('online').textContent='লিখছেন...';clearTimeout(timer);timer=setTimeout(()=>$('online').textContent='',1500)}
+  };
+  ws.onclose=()=>{add('সংযোগ বিচ্ছিন্ন, আবার চেষ্টা হচ্ছে...','note');setTimeout(connect,3000)};
+}
+const show=on=>{$('start').hidden=on;['log','bar','form'].forEach(i=>$(i).hidden=!on)};
+$('go').onclick=()=>{if(!$('age').checked)return alert('আগে টিক দিন');show(true);find()};
+$('next').onclick=()=>find();
+$('report').onclick=()=>{if(confirm('রিপোর্ট করে পরের জনে যাবেন?'))find('report')};
+$('stop').onclick=()=>{tx({type:'stop'});show(false)};
+$('ice').onclick=()=>$('text').value=ices[Math.random()*ices.length|0];
+$('text').oninput=()=>tx({type:'typing'});
+$('form').onsubmit=e=>{e.preventDefault();tx({type:'msg',text:$('text').value})};
+connect();
+</script></body></html>
